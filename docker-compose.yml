@@ -1,10 +1,15 @@
 # Self-hosted package sized for a 1 vCPU / 1 GB VPS.
 # Start: docker compose up --build
+# Optional authenticated SMTP: docker compose -f docker-compose.yml -f docker-compose.smtp.yml up --build
+#   See docker-compose.smtp.yml and docs/SELF_HOSTING.md.
 # Optional second probe: docker compose --profile probe-b up --build
 #   Place a certificate and key in ./tls/cert.pem and ./tls/key.pem (or set
 #   PROBE_B_TLS_DIR), and set PROBE_B_URL=https://172.28.0.10:7801 plus the
 #   matching secret and pin. probe-b binds that static address on the
 #   internal network; do not use loopback or a wildcard.
+#   PROBE_B_SECRET is required by the app in self-hosted mode even without
+#   probe B. PROBE_B_HMAC_SECRET is optional: when unset, probe-b reuses
+#   PROBE_B_SECRET.
 name: merdienz
 
 networks:
@@ -88,8 +93,12 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}
       SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASS: ${SMTP_PASS:-}
-      PROBE_B_SECRET: ${PROBE_B_SECRET:?set a 32-byte-or-longer PROBE_B_SECRET}
+      # The app reads the SMTP password only from a file (MERDIENZ_SMTP_PASSWORD_FILE),
+      # never from SMTP_PASS. Mount it with docker-compose.smtp.yml for authenticated SMTP.
+      MERDIENZ_SMTP_PASSWORD_FILE: ${MERDIENZ_SMTP_PASSWORD_FILE:-/run/secrets/smtp-password}
+      # The self-hosted app refuses to start without a strong PROBE_B_SECRET, but
+      # Compose itself does not require it, so `docker compose config` works on defaults.
+      PROBE_B_SECRET: ${PROBE_B_SECRET:-}
       PROBE_B_URL: ${PROBE_B_URL:-}
       PROBE_B_SPKI_SHA256: ${PROBE_B_SPKI_SHA256:-}
       HEARTBEAT_URL: ${HEARTBEAT_URL:-}
@@ -126,7 +135,10 @@ services:
       - /tmp
     environment:
       MERDIENZ_MODE: selfhosted
-      PROBE_B_HMAC_SECRET: ${PROBE_B_HMAC_SECRET:?set PROBE_B_HMAC_SECRET to the same value as PROBE_B_SECRET}
+      # Optional: defaults to PROBE_B_SECRET so only one secret is needed.
+      # Not marked required, because Compose interpolates profiled services
+      # even when the profile is disabled.
+      PROBE_B_HMAC_SECRET: ${PROBE_B_HMAC_SECRET:-${PROBE_B_SECRET:-}}
       PROBE_B_PORT: "7801"
       PORT: "7801"
       HOST: 172.28.0.10

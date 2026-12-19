@@ -1,0 +1,25 @@
+# Optional override for authenticated SMTP (a relay that needs SMTP_USER and a password).
+# The app never reads an SMTP_PASS environment variable; it reads the password from a
+# file named by MERDIENZ_SMTP_PASSWORD_FILE. This file mounts that password file.
+#
+#   1. Put the SMTP password in a file readable by the container user (uid 1000):
+#        mkdir -p secrets
+#        printf '%s' 'your-smtp-password' > secrets/smtp-password
+#        chmod 600 secrets/smtp-password
+#        sudo chown 1000:1000 secrets/smtp-password   # if your user is not uid 1000
+#      Keep secrets/ out of git.
+#   2. In .env set MAIL_TRANSPORT=smtp, MAIL_FROM, SMTP_HOST, SMTP_PORT, SMTP_SECURE,
+#      and SMTP_USER (see docs/SELF_HOSTING.md).
+#   3. Start with both files:
+#        docker compose -f docker-compose.yml -f docker-compose.smtp.yml up --build -d
+#
+# SMTP_PASSWORD_FILE in .env can point at a different host file (default ./secrets/smtp-password).
+services:
+  app:
+    volumes:
+      - type: bind
+        source: ${SMTP_PASSWORD_FILE:-./secrets/smtp-password}
+        target: /run/secrets/smtp-password
+        read_only: true
+        bind:
+          create_host_path: false
