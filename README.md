@@ -31,7 +31,7 @@ This is the supported way to run Merdienz on your own machine or VPS. The bundle
 cp .env.example .env
 ```
 
-Set a strong `POSTGRES_PASSWORD`. Compose also requires `PROBE_B_SECRET` (32 bytes or more), even if you do not start the optional second probe. Optionally set `PUBLIC_URL` to the `https://` origin people will type. Leave `HOST` unset on the host itself; Compose sets `HOST=0.0.0.0` only inside the app container so the proxy can reach it on the Docker network.
+Set a strong `POSTGRES_PASSWORD` and a strong `PROBE_B_SECRET` (32 bytes or more). The self-hosted app refuses to start without `PROBE_B_SECRET`, even if you do not start the optional second probe. `PROBE_B_HMAC_SECRET` is not needed: Compose does not require it, and the optional `probe-b` container reuses `PROBE_B_SECRET` when it is unset. Optionally set `PUBLIC_URL` to the `https://` origin people will type. Leave `HOST` unset on the host itself; Compose sets `HOST=0.0.0.0` only inside the app container so the proxy can reach it on the Docker network.
 
 **2. Start the stack**
 
@@ -47,7 +47,51 @@ When the app is healthy, a start-up log line names the setup-token file. Read th
 
 Point a reverse proxy at `http://127.0.0.1:4840` and terminate TLS there. A minimal sketch is in [TLS and reverse proxy](#tls-and-reverse-proxy). Set `PUBLIC_URL` to that `https://` origin. If you need the proxy to run on another host, change the published port bind in Compose deliberately; the loopback bind is the safe default.
 
-The optional `probe-b` Compose profile expects `./tls/cert.pem` and `./tls/key.pem` (or `PROBE_B_TLS_DIR`) and a matching secret and certificate pin. Nothing in this repository is a live deploy.
+The optional `probe-b` Compose profile expects `./tls/cert.pem` and `./tls/key.pem` (or `PROBE_B_TLS_DIR`) and a matching secret and certificate pin; see [Optional second probe with Compose](#optional-second-probe-with-compose). For alert email through a relay that needs a login, see [Authenticated SMTP with Compose](#authenticated-smtp-with-compose). Nothing in this repository is a live deploy.
+
+### Authenticated SMTP with Compose
+
+The app never reads an `SMTP_PASS` environment variable. When `SMTP_USER` is set, it reads the SMTP password only from the file named by `MERDIENZ_SMTP_PASSWORD_FILE`. With Compose, mount that file with the optional override `docker-compose.smtp.yml`:
+
+```bash
+mkdir -p secrets
+printf '%s' 'your-smtp-password' > secrets/smtp-password
+chmod 600 secrets/smtp-password
+# The container runs as uid 1000 and the file must be mode 0600 or 0400:
+sudo chown 1000:1000 secrets/smtp-password   # only if your user is not uid 1000
+```
+
+Add to `.env` (implicit TLS on port 465; production refuses plain-text SMTP):
+
+```bash
+MAIL_TRANSPORT=smtp
+MAIL_FROM=alerts@example.com
+SMTP_HOST=smtp.example.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=alerts@example.com
+# Optional: host path of the password file (default ./secrets/smtp-password)
+# SMTP_PASSWORD_FILE=./secrets/smtp-password
+```
+
+Leave `MERDIENZ_SMTP_PASSWORD_FILE` unset in `.env` for Compose; inside the container it defaults to `/run/secrets/smtp-password`, where the override mounts the host file. Then start with both files:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.smtp.yml up --build -d
+```
+
+`secrets/` is git-ignored. Without the override, Compose passes no SMTP password file, which is fine for `MAIL_TRANSPORT=none` or a relay that does not need `SMTP_USER`.
+
+### Optional second probe with Compose
+
+Probe B is off by default. The default stack needs only `POSTGRES_PASSWORD` for `docker compose config`, plus `PROBE_B_SECRET` in `.env` because the self-hosted app requires it at start-up. `PROBE_B_HMAC_SECRET` is never required by Compose.
+
+To run the second probe in the same Compose project:
+
+1. Create `./tls/cert.pem` and `./tls/key.pem` (or point `PROBE_B_TLS_DIR` at another directory).
+2. Keep `PROBE_B_SECRET` (32 bytes or more) in `.env`. Leave `PROBE_B_HMAC_SECRET` unset, or set it to exactly the same value; the `probe-b` container uses `PROBE_B_HMAC_SECRET` when set and `PROBE_B_SECRET` otherwise.
+3. Set `PROBE_B_URL=https://172.28.0.10:7801/internal/probe` and `PROBE_B_SPKI_SHA256` to the pin of that certificate (see [Second probe process](#second-probe-process)).
+4. Start with the profile: `docker compose --profile probe-b up --build -d`.
 
 
 ## Dev quickstart

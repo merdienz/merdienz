@@ -10,3 +10,6 @@ tls/
 web/dist/
 web/node_modules
 __pycache__/
+
+# Authenticated-SMTP password file used by docker-compose.smtp.yml
+secrets/
