@@ -3,6 +3,7 @@ import { allowsPrivateTargets } from './guard.js';
 import { callProbeB } from './probes/confirm.js';
 import { probeHttp } from './probes/http.js';
 import { recordSslExpiry } from './insights/ssl.js';
+import { hookConfirmedDown, hookConfirmedRecovery } from './codered/hooks.js';
 
 function probeFields(prefix, result) {
   if (!result) {
@@ -72,7 +73,7 @@ async function resolveOpenIncident(db, siteId) {
   return rows[0] || null;
 }
 
-async function commitCheck(db, { siteId, status, a, b, onIncident, alert }) {
+async function commitCheck(db, { site, siteId, status, a, b, onIncident, alert, config, logger }) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
@@ -84,6 +85,12 @@ async function commitCheck(db, { siteId, status, a, b, onIncident, alert }) {
     let outbox = null;
     if (alert && incidentRow) {
       outbox = await insertOutbox(client, alert);
+    }
+    if (onIncident === 'open' && incidentRow) {
+      await hookConfirmedDown(client, { env: config, site: site || { id: siteId }, a, b, logger });
+    }
+    if (onIncident === 'resolve' && incidentRow) {
+      await hookConfirmedRecovery(client, { env: config, site: site || { id: siteId }, incident: incidentRow, logger });
     }
     await client.query('COMMIT');
     return { result, outbox };
@@ -108,7 +115,7 @@ function startSslWrite(site, tls, deps) {
   const record = deps.recordSsl || recordSslExpiry;
   const now = deps.config && deps.config.now ? new Date(deps.config.now()) : new Date();
   return Promise.resolve()
-    .then(() => record(deps.db, site, tls, { now }))
+    .then(() => record(deps.db, site, tls, { now, config: deps.config, logger: deps.logger }))
     .catch((err) => {
       if (deps.logger) deps.logger.warn({ err, siteId: site.id }, 'ssl expiry record failed');
       return null;
@@ -149,11 +156,14 @@ export async function checkSite(site, deps) {
   if (a.up) {
     status = 'up';
     const committed = await commitCheck(db, {
+      site,
       siteId: site.id,
       status,
       a,
       b: null,
       onIncident: 'resolve',
+      config,
+      logger: deps.logger,
       alert: site.user_email
         ? {
             kind: 'recovery',
@@ -170,17 +180,20 @@ export async function checkSite(site, deps) {
   b = await callB(target, { ...config, allowPrivateTargets: allowPrivate }, fetchFn);
   if (b.unavailable || b.up) {
     status = 'unconfirmed';
-    const committed = await commitCheck(db, { siteId: site.id, status, a, b });
+    const committed = await commitCheck(db, { site, siteId: site.id, status, a, b, config, logger: deps.logger });
     return { status, result: committed.result, alerted: null, a, b, sslWrite };
   }
 
   status = 'down';
   const committed = await commitCheck(db, {
+    site,
     siteId: site.id,
     status,
     a,
     b,
     onIncident: 'open',
+    config,
+    logger: deps.logger,
     alert: site.user_email
       ? {
           kind: 'down',

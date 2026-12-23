@@ -18,6 +18,7 @@ import { siteRoutes } from './routes/sites.js';
 import { statusPageAdminRoutes, statusRoutes } from './routes/status.js';
 import { spaNotFoundHandler, spaRoutes } from './static.js';
 import { billingRoutes } from './routes/billing.js';
+import { coderedRoutes } from './routes/codered.js';
 
 function isUuidParamError(err, request) {
   if (!err || err.code !== 'FST_ERR_VALIDATION') return false;
@@ -200,6 +201,7 @@ export async function createApp({ db, config, mailer, fetchFn } = {}) {
     });
     await fastify.register(billingRoutes);
   }, { bodyLimit: 64 * 1024 });
+  await app.register(coderedRoutes);
   await app.register(spaRoutes);
   app.setNotFoundHandler(spaNotFoundHandler);
 
