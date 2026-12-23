@@ -16,8 +16,15 @@ async function claimBatch(client, limit) {
     `WITH picked AS (
        SELECT id
          FROM codered_outbox
-        WHERE state IN ('pending', 'retry')
-          AND next_attempt_at <= now()
+        WHERE (
+                state IN ('pending', 'retry')
+                AND next_attempt_at <= now()
+              )
+           OR (
+                state = 'sending'
+                AND locked_until IS NOT NULL
+                AND locked_until <= now()
+              )
         ORDER BY next_attempt_at ASC, created_at ASC
         LIMIT $1
         FOR UPDATE SKIP LOCKED

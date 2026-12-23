@@ -35,7 +35,7 @@ async function activeLinksForUser(client, userId, tenantLinkId) {
   return rows;
 }
 
-async function nextSeq(client, tenantLinkId, projectRef) {
+async function nextSeq(client, tenantLinkId) {
   await client.query(
     `SELECT id FROM codered_links WHERE id = $1 FOR UPDATE`,
     [tenantLinkId]
@@ -43,8 +43,8 @@ async function nextSeq(client, tenantLinkId, projectRef) {
   const { rows } = await client.query(
     `SELECT COALESCE(MAX(seq), -1) + 1 AS seq
        FROM codered_outbox
-      WHERE tenant_link_id = $1 AND project_ref = $2`,
-    [tenantLinkId, projectRef]
+      WHERE tenant_link_id = $1`,
+    [tenantLinkId]
   );
   return Number(rows[0].seq);
 }
@@ -62,7 +62,7 @@ export async function enqueueCoderedEvent(client, {
   const links = await activeLinksForUser(client, userId, tenantLinkId);
   const written = [];
   for (const link of links) {
-    const seq = await nextSeq(client, link.id, projectRef || link.project_ref);
+    const seq = await nextSeq(client, link.id);
     const eventId = newUlid();
     const envelope = buildEnvelope(productType, {
       ...input,

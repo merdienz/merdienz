@@ -1,0 +1,1885 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://devdesk.invalid/code-red/contracts/emitter-envelope.v1.schema.json",
+  "title": "Kogentic Code Red shared signed event envelope v1",
+  "description": "PRIVATE prep spec (r4 impl-prep). Envelope codered.event/v1 for merdienz, tracenz and shieldenz emitters plus Kogentic callbacks (workplan r3 sections 2.1 and 2.2). Receivers reject unknown top-level fields and accept the current and previous type_version. Additive data fields do not bump type_version; removed or renamed fields do.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spec",
+    "event_id",
+    "type",
+    "type_version",
+    "source",
+    "tenant_link_id",
+    "project_ref",
+    "occurred_at",
+    "seq",
+    "data"
+  ],
+  "properties": {
+    "spec": {
+      "const": "codered.event/v1"
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+      "description": "Globally unique ULID; idempotency key together with source."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "merdienz.site_down",
+        "merdienz.site_recovered",
+        "merdienz.heartbeat",
+        "tracenz.release_created",
+        "tracenz.error_spike",
+        "tracenz.error_rate_normal",
+        "tracenz.heartbeat",
+        "shieldenz.attack_detected",
+        "shieldenz.campaign_updated",
+        "shieldenz.finding_opened",
+        "shieldenz.finding_patched",
+        "shieldenz.finding_overdue",
+        "shieldenz.scan_completed",
+        "shieldenz.brand_impersonation_lead",
+        "shieldenz.containment_rule_matched",
+        "shieldenz.containment_started",
+        "shieldenz.containment_applied",
+        "shieldenz.containment_failed",
+        "shieldenz.containment_undone",
+        "shieldenz.containment_undo_failed",
+        "shieldenz.heartbeat",
+        "custom.load_signal",
+        "codered.opened",
+        "codered.state_changed",
+        "codered.merged",
+        "codered.false_positive",
+        "codered.cancelled",
+        "codered.resolved",
+        "codered.closed",
+        "codered.approval_requested",
+        "codered.approval_granted",
+        "codered.approval_declined",
+        "codered.approval_expired",
+        "codered.action_started",
+        "codered.action_result",
+        "codered.containment_undo_requested",
+        "codered.status_page_update"
+      ]
+    },
+    "type_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "merdienz",
+        "tracenz",
+        "shieldenz",
+        "kogentic",
+        "customer"
+      ]
+    },
+    "tenant_link_id": {
+      "type": "string",
+      "pattern": "^tl_[0-9A-HJKMNP-TV-Z]{26}$",
+      "description": "Link the signing key is bound to; a mismatch with the key's link is rejected."
+    },
+    "project_ref": {
+      "$ref": "#/$defs/ref"
+    },
+    "occurred_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "emitted_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Per-source, per-tenant-project monotonic sequence for ordering and gap detection."
+    },
+    "incident_ref": {
+      "type": "string",
+      "pattern": "^cr_[0-9A-HJKMNP-TV-Z]{26}$",
+      "description": "Present only after Kogentic mints cr_<ULID>; emitters learn it from codered.opened."
+    },
+    "delivery": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "via": {
+          "type": "string",
+          "enum": [
+            "webhook",
+            "poll"
+          ]
+        },
+        "key_id": {
+          "type": "string",
+          "pattern": "^(mrd|trz|shd|crd)_[a-z0-9]{8,32}$",
+          "description": "Public key identifier (kid). Never the secret."
+        }
+      }
+    },
+    "data": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "merdienz.site_down"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "merdienz"
+          },
+          "data": {
+            "$ref": "#/$defs/merdienzSiteDown"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "merdienz.site_recovered"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "merdienz"
+          },
+          "data": {
+            "$ref": "#/$defs/merdienzSiteRecovered"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "merdienz.heartbeat"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "merdienz"
+          },
+          "data": {
+            "$ref": "#/$defs/heartbeat"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "tracenz.release_created"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "tracenz"
+          },
+          "data": {
+            "$ref": "#/$defs/tracenzReleaseCreated"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "tracenz.error_spike"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "tracenz"
+          },
+          "data": {
+            "$ref": "#/$defs/tracenzErrorSpike"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "tracenz.error_rate_normal"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "tracenz"
+          },
+          "data": {
+            "$ref": "#/$defs/tracenzErrorRateNormal"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "tracenz.heartbeat"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "tracenz"
+          },
+          "data": {
+            "$ref": "#/$defs/heartbeat"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "shieldenz.attack_detected"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "shieldenz"
+          },
+          "data": {
+            "$ref": "#/$defs/shieldenzAttackDetected"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "shieldenz.campaign_updated"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "shieldenz"
+          },
+          "data": {
+            "$ref": "#/$defs/shieldenzCampaignUpdated"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "shieldenz.finding_opened"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "shieldenz"
+          },
+          "data": {
+            "$ref": "#/$defs/shieldenzFinding"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "shieldenz.finding_patched"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "shieldenz"
+          },
+          "data": {
+            "$ref": "#/$defs/shieldenzFinding"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "shieldenz.finding_overdue"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "shieldenz"
+          },
+          "data": {
+            "$ref": "#/$defs/shieldenzFinding"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "shieldenz.scan_completed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "shieldenz"
+          },
+          "data": {
+            "$ref": "#/$defs/shieldenzScanCompleted"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "shieldenz.brand_impersonation_lead"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "shieldenz"
+          },
+          "data": {
+            "$ref": "#/$defs/shieldenzBrandLead"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "shieldenz.containment_rule_matched"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "shieldenz"
+          },
+          "data": {
+            "$ref": "#/$defs/shieldenzContainment"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "shieldenz.containment_started"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "shieldenz"
+          },
+          "data": {
+            "$ref": "#/$defs/shieldenzContainment"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "shieldenz.containment_applied"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "shieldenz"
+          },
+          "data": {
+            "$ref": "#/$defs/shieldenzContainment"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "shieldenz.containment_failed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "shieldenz"
+          },
+          "data": {
+            "$ref": "#/$defs/shieldenzContainment"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "shieldenz.containment_undone"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "shieldenz"
+          },
+          "data": {
+            "$ref": "#/$defs/shieldenzContainmentUndo"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "shieldenz.containment_undo_failed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "shieldenz"
+          },
+          "data": {
+            "$ref": "#/$defs/shieldenzContainmentUndo"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "shieldenz.heartbeat"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "shieldenz"
+          },
+          "data": {
+            "$ref": "#/$defs/heartbeat"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "custom.load_signal"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "customer"
+          },
+          "data": {
+            "$ref": "#/$defs/customLoadSignal"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "codered.opened"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "kogentic"
+          },
+          "data": {
+            "$ref": "#/$defs/coderedLifecycle"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "codered.state_changed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "kogentic"
+          },
+          "data": {
+            "$ref": "#/$defs/coderedLifecycle"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "codered.merged"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "kogentic"
+          },
+          "data": {
+            "$ref": "#/$defs/coderedLifecycle"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "codered.false_positive"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "kogentic"
+          },
+          "data": {
+            "$ref": "#/$defs/coderedLifecycle"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "codered.cancelled"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "kogentic"
+          },
+          "data": {
+            "$ref": "#/$defs/coderedLifecycle"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "codered.resolved"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "kogentic"
+          },
+          "data": {
+            "$ref": "#/$defs/coderedLifecycle"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "codered.closed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "kogentic"
+          },
+          "data": {
+            "$ref": "#/$defs/coderedLifecycle"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "codered.approval_requested"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "kogentic"
+          },
+          "data": {
+            "$ref": "#/$defs/coderedApproval"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "codered.approval_granted"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "kogentic"
+          },
+          "data": {
+            "$ref": "#/$defs/coderedApproval"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "codered.approval_declined"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "kogentic"
+          },
+          "data": {
+            "$ref": "#/$defs/coderedApproval"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "codered.approval_expired"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "kogentic"
+          },
+          "data": {
+            "$ref": "#/$defs/coderedApproval"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "codered.action_started"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "kogentic"
+          },
+          "data": {
+            "$ref": "#/$defs/coderedAction"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "codered.action_result"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "kogentic"
+          },
+          "data": {
+            "$ref": "#/$defs/coderedAction"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "codered.containment_undo_requested"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "kogentic"
+          },
+          "data": {
+            "$ref": "#/$defs/coderedContainmentUndoRequested"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "codered.status_page_update"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "kogentic"
+          },
+          "data": {
+            "$ref": "#/$defs/coderedStatusPageUpdate"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "ulid": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "tenantLinkId": {
+      "type": "string",
+      "pattern": "^tl_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "incidentId": {
+      "type": "string",
+      "pattern": "^cr_[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$",
+      "description": "Opaque source-side reference. Never an address, URL with credentials, secret or personal identifier."
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 timestamp in UTC (trailing Z)."
+    },
+    "heartbeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "emitter_version": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "outbox_lag_s": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outbox_pending": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dlq_depth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "delivery_mode": {
+          "type": "string",
+          "enum": [
+            "push",
+            "push_degraded",
+            "paused"
+          ]
+        }
+      },
+      "required": [
+        "emitter_version",
+        "outbox_lag_s"
+      ]
+    },
+    "merdienzSiteDown": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "monitor_id": {
+          "$ref": "#/$defs/ref"
+        },
+        "url_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "locations_failed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "description": "Probe location label (e.g. region code), never an address."
+          },
+          "uniqueItems": true,
+          "maxItems": 16
+        },
+        "locations_total": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "confirmed": {
+          "type": "boolean",
+          "description": "PC-2 two-location confirm result. Code Red treats only confirmed=true as an R2 candidate (scope S4)."
+        },
+        "confirm_rule": {
+          "type": "string",
+          "enum": [
+            "pc2_two_location"
+          ]
+        },
+        "first_failure_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp in UTC (trailing Z)."
+        },
+        "http_status": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 599
+        },
+        "error_class": {
+          "type": "string",
+          "enum": [
+            "timeout",
+            "dns",
+            "tls",
+            "connection",
+            "http_status",
+            "content_mismatch",
+            "other"
+          ]
+        },
+        "drill": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "monitor_id",
+        "url_ref",
+        "locations_failed",
+        "locations_total",
+        "confirmed",
+        "first_failure_at"
+      ]
+    },
+    "merdienzSiteRecovered": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "monitor_id": {
+          "$ref": "#/$defs/ref"
+        },
+        "locations_ok": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "description": "Probe location label (e.g. region code), never an address."
+          },
+          "uniqueItems": true,
+          "maxItems": 16
+        },
+        "recovered_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp in UTC (trailing Z)."
+        },
+        "downtime_s": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "drill": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "monitor_id",
+        "locations_ok",
+        "recovered_at"
+      ]
+    },
+    "tracenzReleaseCreated": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "release": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "environment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "commit_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,64}$"
+        },
+        "deployed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp in UTC (trailing Z)."
+        },
+        "deploy_marker_source": {
+          "type": "string",
+          "enum": [
+            "api",
+            "cli",
+            "ci",
+            "unknown"
+          ]
+        },
+        "harness_run_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$",
+          "description": "Optional H2 run tag linking the release to a Kogentic harness run (DR-M5 plan file)."
+        }
+      },
+      "required": [
+        "release",
+        "environment",
+        "deployed_at"
+      ]
+    },
+    "tracenzErrorSpike": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "issue_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 1,
+          "maxItems": 50,
+          "uniqueItems": true
+        },
+        "release": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "environment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "window_s": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rate": {
+          "type": "number",
+          "minimum": 0
+        },
+        "baseline_rate": {
+          "type": "number",
+          "minimum": 0
+        },
+        "consecutive_windows": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Persistence across consecutive evaluation windows; Code Red requires >= 2 (scope S4 debounce)."
+        },
+        "first_seen_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Group first_seen; old first_seen with a new rate is a latent-bug hint."
+        },
+        "is_new_group": {
+          "type": "boolean"
+        },
+        "is_regression": {
+          "type": "boolean"
+        },
+        "users_affected": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Count only (H1, decision ar). Never user identifiers."
+        },
+        "scrub_status": {
+          "type": "string",
+          "const": "scrubbed",
+          "description": "Emitter asserts the payload was built only from scrubbed, stored fields."
+        },
+        "drill": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "issue_ids",
+        "environment",
+        "window_s",
+        "rate",
+        "baseline_rate",
+        "consecutive_windows",
+        "first_seen_at",
+        "is_new_group",
+        "scrub_status"
+      ]
+    },
+    "tracenzErrorRateNormal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "release": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "environment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "window_s": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rate": {
+          "type": "number",
+          "minimum": 0
+        },
+        "baseline_rate": {
+          "type": "number",
+          "minimum": 0
+        },
+        "scrub_status": {
+          "type": "string",
+          "const": "scrubbed"
+        }
+      },
+      "required": [
+        "environment",
+        "window_s",
+        "rate",
+        "baseline_rate",
+        "scrub_status"
+      ]
+    },
+    "shieldenzAttackDetected": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "type": "string",
+          "enum": [
+            "credential_stuffing",
+            "account_takeover",
+            "key_leaked_used",
+            "unusual_key_use",
+            "bot_or_ai_agent_score",
+            "burst_and_rotate",
+            "identity_cluster",
+            "runtime_ssrf"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "info",
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "site_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "window_s": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxProperties": 16
+        },
+        "campaign_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 280,
+          "description": "Short scrubbed summary. Must pass the source's scrubber/privacy filter before emit."
+        },
+        "mode": {
+          "type": "string",
+          "const": "detect_alert_suggest",
+          "description": "Shieldenz never blocks traffic (Dec 3 decision 2)."
+        },
+        "signal_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "maxItems": 50,
+          "description": "Pointers into Shieldenz's own 14-day separate IP/auth store. Pointers only; Code Red never reads that store."
+        },
+        "evidence_expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the referenced 14-day signal rows expire; afterwards the timeline shows 'expired' with coarse facts only."
+        }
+      },
+      "required": [
+        "rule",
+        "severity",
+        "site_ref",
+        "window_s",
+        "mode"
+      ]
+    },
+    "shieldenzCampaignUpdated": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "campaign_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "new_account_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "maxItems": 100,
+          "description": "Pseudonymous refs only."
+        },
+        "rotated_source_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "callback_host_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "maxItems": 50,
+          "description": "Investigation leads only; Shieldenz never probes attacker servers."
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp in UTC (trailing Z)."
+        }
+      },
+      "required": [
+        "campaign_ref",
+        "updated_at"
+      ]
+    },
+    "shieldenzFinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "finding_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "asset_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "dependency_cve",
+            "known_exploited",
+            "leaked_secret",
+            "storage_key_exposure",
+            "headers",
+            "tls",
+            "open_port",
+            "config"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "info",
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "known_exploited": {
+          "type": "boolean"
+        },
+        "release": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "first_seen_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp in UTC (trailing Z)."
+        },
+        "fix_in_flight": {
+          "type": "boolean"
+        },
+        "overdue": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "finding_ref",
+        "asset_ref",
+        "kind",
+        "severity",
+        "known_exploited"
+      ]
+    },
+    "shieldenzScanCompleted": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "asset_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "scan_kind": {
+          "type": "string",
+          "enum": [
+            "scheduled",
+            "known_exploit_monthly"
+          ]
+        },
+        "completed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp in UTC (trailing Z)."
+        },
+        "findings_open_by_severity": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "info": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "low": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "medium": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "high": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "critical": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "required": [
+        "asset_ref",
+        "scan_kind",
+        "completed_at"
+      ]
+    },
+    "shieldenzBrandLead": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lead_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "brand_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "lead_kind": {
+          "type": "string",
+          "enum": [
+            "lookalike_domain",
+            "copied_site",
+            "logo",
+            "spoofed_contact"
+          ]
+        },
+        "evidence_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "detected_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp in UTC (trailing Z)."
+        }
+      },
+      "required": [
+        "lead_ref",
+        "brand_ref",
+        "lead_kind",
+        "detected_at"
+      ]
+    },
+    "shieldenzContainment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rule_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "rule_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "policy_approval_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$",
+          "description": "Pre-approval record of the rule (who approved it, when). Required for automatic containment."
+        },
+        "environment_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "action_kind": {
+          "type": "string",
+          "enum": [
+            "environment_lockdown",
+            "integration_disable",
+            "deploy_freeze",
+            "credential_scope_reduce",
+            "other_preapproved"
+          ]
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp in UTC (trailing Z)."
+        },
+        "applied_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp in UTC (trailing Z)."
+        },
+        "result": {
+          "type": "string",
+          "enum": [
+            "matched",
+            "started",
+            "applied",
+            "failed"
+          ]
+        },
+        "undo_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "blocks_traffic": {
+          "type": "boolean",
+          "const": false,
+          "description": "Containment is an environment lockdown, never Shieldenz traffic blocking."
+        }
+      },
+      "required": [
+        "rule_ref",
+        "rule_version",
+        "policy_approval_ref",
+        "environment_ref",
+        "action_kind",
+        "result"
+      ]
+    },
+    "shieldenzContainmentUndo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "undo_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "environment_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "undone_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$",
+          "description": "Named human ref (decision bd)."
+        },
+        "undone_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp in UTC (trailing Z)."
+        },
+        "result": {
+          "type": "string",
+          "enum": [
+            "undone",
+            "undo_failed"
+          ]
+        }
+      },
+      "required": [
+        "undo_ref",
+        "environment_ref",
+        "undone_by",
+        "undone_at",
+        "result"
+      ]
+    },
+    "customLoadSignal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "metric": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 280,
+          "description": "Short scrubbed summary. Must pass the source's scrubber/privacy filter before emit."
+        }
+      },
+      "required": [
+        "metric",
+        "value"
+      ]
+    },
+    "coderedLifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "incident_id": {
+          "$ref": "#/$defs/incidentId"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "DETECTING",
+            "OPEN",
+            "TRIAGING",
+            "AWAITING_MITIGATION_APPROVAL",
+            "MITIGATING",
+            "MITIGATED",
+            "ROLLBACK_INEFFECTIVE",
+            "LATENT_BUG_TRIAGE",
+            "SECURITY_INCIDENT",
+            "FIXING",
+            "AWAITING_FIX_APPROVAL",
+            "FIX_IN_REVIEW",
+            "FIX_SHIPPED",
+            "VERIFYING",
+            "RESOLVED",
+            "POSTMORTEM_DUE",
+            "CLOSED",
+            "FALSE_POSITIVE",
+            "CANCELLED",
+            "MERGED_INTO"
+          ]
+        },
+        "cause_class": {
+          "type": "string",
+          "enum": [
+            "deploy",
+            "latent_bug",
+            "external_capacity",
+            "external_provider",
+            "attack",
+            "exposure",
+            "unknown"
+          ]
+        },
+        "expected_duration_tier": {
+          "type": "string",
+          "enum": [
+            "rollback_30_60m",
+            "fix_forward_2_4h",
+            "latent_bug_4_24h"
+          ]
+        },
+        "merged_into": {
+          "$ref": "#/$defs/incidentId"
+        }
+      },
+      "required": [
+        "incident_id",
+        "state"
+      ]
+    },
+    "coderedApproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "incident_id": {
+          "$ref": "#/$defs/incidentId"
+        },
+        "approval_id": {
+          "$ref": "#/$defs/ref"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "rollback",
+            "db_restore",
+            "data_repair",
+            "fix_plan",
+            "ramp_step",
+            "load_shift",
+            "false_positive",
+            "cancel",
+            "close",
+            "containment_undo",
+            "manual_containment"
+          ]
+        },
+        "action_params_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "approver_id": {
+          "$ref": "#/$defs/ref"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp in UTC (trailing Z)."
+        }
+      },
+      "required": [
+        "incident_id",
+        "approval_id",
+        "action",
+        "action_params_hash"
+      ]
+    },
+    "coderedAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "incident_id": {
+          "$ref": "#/$defs/incidentId"
+        },
+        "approval_id": {
+          "$ref": "#/$defs/ref"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "rollback",
+            "db_restore",
+            "data_repair",
+            "fix_plan",
+            "ramp_step",
+            "load_shift",
+            "containment_undo",
+            "manual_containment"
+          ]
+        },
+        "target": {
+          "$ref": "#/$defs/ref"
+        },
+        "result": {
+          "type": "string",
+          "enum": [
+            "started",
+            "succeeded",
+            "failed",
+            "timed_out"
+          ]
+        },
+        "error_class": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "incident_id",
+        "approval_id",
+        "action"
+      ]
+    },
+    "coderedContainmentUndoRequested": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "incident_id": {
+          "$ref": "#/$defs/incidentId"
+        },
+        "undo_ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "approval_id": {
+          "$ref": "#/$defs/ref"
+        },
+        "requested_by": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "incident_id",
+        "undo_ref",
+        "approval_id",
+        "requested_by"
+      ]
+    },
+    "coderedStatusPageUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "incident_id": {
+          "$ref": "#/$defs/incidentId"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "investigating",
+            "identified",
+            "monitoring",
+            "resolved"
+          ]
+        },
+        "public_message": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Public text; never stack traces (G4)."
+        },
+        "expected_duration_tier": {
+          "type": "string",
+          "enum": [
+            "rollback_30_60m",
+            "fix_forward_2_4h",
+            "latent_bug_4_24h"
+          ]
+        }
+      },
+      "required": [
+        "incident_id",
+        "status"
+      ]
+    }
+  }
+}

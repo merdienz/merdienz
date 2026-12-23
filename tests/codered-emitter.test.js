@@ -316,6 +316,40 @@ describe('sender retry, signatures, and DLQ', () => {
     expect((await db.query(`SELECT state, last_error_class FROM codered_outbox`)).rows[0].state).toBe('dead');
   });
 
+  it('reclaims sending rows whose lock has expired', async () => {
+    const db = await getDb();
+    await resetData(db);
+    const config = enabledConfig();
+    const user = await createUser(db, { email: 'reclaim@example.com' });
+    await makeLink(db, user, config);
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      await enqueueCoderedEvent(client, {
+        env: config, userId: user.id, projectRef: 'proj_demo', productType: 'merdienz.heartbeat', input: { outboxLagS: 0 },
+      });
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+    }
+    await db.query(
+      `UPDATE codered_outbox
+          SET state = 'sending', locked_until = now() - interval '1 minute'`
+    );
+    let fetches = 0;
+    const tick = await runCoderedSenderTick({
+      db,
+      config,
+      fetchFn: async () => {
+        fetches += 1;
+        return { status: 202, headers: { get: () => null } };
+      },
+    });
+    expect(tick.claimed).toBe(1);
+    expect(fetches).toBe(1);
+    expect((await db.query(`SELECT state FROM codered_outbox`)).rows[0].state).toBe('sent');
+  });
+
   it('uses the documented backoff caps and dual-secret signatures during rotation', async () => {
     expect(scheduledDelayMs(1)).toBe(10_000);
     expect(scheduledDelayMs(2)).toBe(30_000);
@@ -479,6 +513,76 @@ describe('polling fallback and key admin', () => {
     expect(decoded.ok).toBe(true);
     expect(decoded.lastSeq).toBe(4);
     expect(decodeCursor(cursor, 'other-secret').ok).toBe(false);
+  });
+
+  it('pages every event from two sites on the same link with limit=1', async () => {
+    await withApp(async ({ app, db }) => {
+      const config = enabledConfig();
+      const user = await createUser(db, { email: 'multi-site@example.com' });
+      const link = await makeLink(db, user, config);
+      const sites = [];
+      for (const name of ['SiteA', 'SiteB']) {
+        const { rows } = await db.query(
+          `INSERT INTO sites (user_id, name, url, interval_seconds, current_status)
+           VALUES ($1, $2, 'https://monitor.example.invalid', 300, 'unknown')
+           RETURNING *`,
+          [user.id, name]
+        );
+        sites.push({ ...rows[0], user_email: user.email });
+      }
+      for (const site of sites) {
+        const down = await checkSite(site, {
+          db, mailer: createMailer(config), config, probeA: fakeProbe(false), callB: fakeProbe(false),
+        });
+        expect(down.status).toBe('down');
+      }
+      const stored = await db.query(
+        `SELECT id, seq, project_ref FROM codered_outbox WHERE tenant_link_id = $1 ORDER BY seq ASC`,
+        [link.link.id]
+      );
+      expect(stored.rowCount).toBe(2);
+      expect(stored.rows.map((r) => Number(r.seq))).toEqual([0, 1]);
+      expect(new Set(stored.rows.map((r) => r.project_ref)).size).toBe(2);
+
+      const seen = [];
+      let cursor = '';
+      for (let i = 0; i < 5; i += 1) {
+        const url = cursor
+          ? `/v1/code-red/events?limit=1&cursor=${encodeURIComponent(cursor)}`
+          : '/v1/code-red/events?limit=1';
+        const page = await app.inject({
+          method: 'GET',
+          url,
+          headers: { authorization: `Bearer ${link.poll_token}` },
+        });
+        expect(page.statusCode).toBe(200);
+        const body = page.json();
+        if (body.events.length === 0) break;
+        seen.push(...body.events);
+        cursor = body.next_cursor;
+        if (!body.has_more) break;
+      }
+      expect(seen).toHaveLength(2);
+      expect(seen.map((e) => e.event_id).sort()).toEqual(stored.rows.map((r) => r.id).sort());
+      expect(seen.map((e) => e.seq)).toEqual([0, 1]);
+      expect(new Set(seen.map((e) => e.event_id)).size).toBe(2);
+    }, { config: enabledConfig() });
+  });
+
+  it('fails closed when the cursor secret is missing', async () => {
+    expect(() => encodeCursor({ tenantLinkId: newTenantLinkId(), lastSeq: 0, lastEventId: newUlid() }, '')).toThrow(/cursor secret/);
+    await withApp(async ({ app, db }) => {
+      const setup = enabledConfig();
+      const user = await createUser(db, { email: 'no-secret@example.com' });
+      const link = await makeLink(db, user, setup);
+      const page = await app.inject({
+        method: 'GET',
+        url: '/v1/code-red/events',
+        headers: { authorization: `Bearer ${link.poll_token}` },
+      });
+      expect(page.statusCode).toBe(503);
+      expect(page.json().code).toBe('CODERED_CURSOR_SECRET');
+    }, { config: enabledConfig({ coderedSecretBoxKey: '', cookieSecret: '' }) });
   });
 });
 

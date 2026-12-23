@@ -1,4 +1,4 @@
-import { decodeCursor, encodeCursor } from './cursor.js';
+import { decodeCursor, encodeCursor, requireCursorSecret } from './cursor.js';
 import { outboxHealth, OUTBOX_RETENTION_DAYS } from './outbox.js';
 import { EMITTER_VERSION } from './envelope.js';
 
@@ -6,17 +6,23 @@ const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 500;
 
 function cursorSecret(config) {
-  return config.coderedSecretBoxKey || config.cookieSecret || 'codered-cursor';
+  return requireCursorSecret(config?.coderedSecretBoxKey || config?.cookieSecret || '');
 }
 
 export async function pollEvents(db, config, { tenantLinkId, cursor, limit }) {
+  let secret;
+  try {
+    secret = cursorSecret(config);
+  } catch (err) {
+    return { status: 503, body: { error: 'codered cursor secret is not configured', code: err.code || 'CODERED_CURSOR_SECRET' } };
+  }
   let take = Number.parseInt(limit, 10);
   if (!Number.isInteger(take) || take <= 0) take = DEFAULT_LIMIT;
   if (take > MAX_LIMIT) take = MAX_LIMIT;
 
   let afterSeq = -1;
   if (cursor) {
-    const decoded = decodeCursor(cursor, cursorSecret(config));
+    const decoded = decodeCursor(cursor, secret);
     if (!decoded.ok) {
       return { status: 400, body: { error: 'invalid cursor', code: 'BAD_CURSOR' } };
     }
@@ -59,7 +65,7 @@ export async function pollEvents(db, config, { tenantLinkId, cursor, limit }) {
   const events = page.map((row) => JSON.parse(row.payload));
   const last = page[page.length - 1];
   const nextCursor = last
-    ? encodeCursor({ tenantLinkId, lastSeq: Number(last.seq), lastEventId: last.id }, cursorSecret(config))
+    ? encodeCursor({ tenantLinkId, lastSeq: Number(last.seq), lastEventId: last.id }, secret)
     : (cursor || null);
   const watermarkSeq = last ? Number(last.seq) : Math.max(0, afterSeq);
   const health = await outboxHealth(db, tenantLinkId);

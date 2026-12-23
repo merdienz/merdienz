@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS codered_outbox (
   CONSTRAINT codered_outbox_id_fmt CHECK (id ~ '^[0-9A-HJKMNP-TV-Z]{26}$'),
   CONSTRAINT codered_outbox_state_chk CHECK (state IN ('pending', 'sending', 'sent', 'retry', 'dead')),
   CONSTRAINT codered_outbox_seq_chk CHECK (seq >= 0),
-  CONSTRAINT codered_outbox_link_project_seq_uq UNIQUE (tenant_link_id, project_ref, seq)
+  CONSTRAINT codered_outbox_link_seq_uq UNIQUE (tenant_link_id, seq)
 );
 
 -- Claim path for the independent sender (FOR UPDATE SKIP LOCKED).

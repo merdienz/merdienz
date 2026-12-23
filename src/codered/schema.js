@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const schemaPath = join(dirname(fileURLToPath(import.meta.url)), 'emitter-envelope.v1.schema.json');
+const schemaPath = join(dirname(fileURLToPath(import.meta.url)), 'contracts', 'emitter-envelope.v1.schema.json');
 export const envelopeSchema = JSON.parse(readFileSync(schemaPath, 'utf8'));
 
 const ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/;
