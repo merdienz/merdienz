@@ -28,7 +28,7 @@ export async function getDb() {
 
 export async function resetData(db) {
   await db.query(
-    'TRUNCATE codered_audit, codered_poll_tokens, codered_outbox, codered_links, site_insights, alert_outbox, heartbeat_pings, heartbeat_incidents, heartbeat_checks, incidents, check_results, sites, status_pages, stripe_events, subscriptions, sessions, setup_tokens, users RESTART IDENTITY CASCADE'
+    'TRUNCATE site_insights, alert_outbox, heartbeat_pings, heartbeat_incidents, heartbeat_checks, incidents, check_results, sites, status_pages, stripe_events, subscriptions, sessions, setup_tokens, users RESTART IDENTITY CASCADE'
   );
 }
 
