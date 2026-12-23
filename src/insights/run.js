@@ -78,15 +78,15 @@ export async function runInsightsTick(deps) {
       try {
         domain = registrableDomain(new URL(site.url).hostname);
         if (!domain) {
-          entry.domain = await recordDomainResult(db, site, { domain: null, error: 'no registrable domain' }, { now, config, logger });
+          entry.domain = await recordDomainResult(db, site, { domain: null, error: 'no registrable domain' }, { now });
         } else {
           const found = await lookupDomainExpiry(domain, { fetchFn, bootstrapUrl: config.rdapBootstrapUrl, now: now.getTime() });
-          entry.domain = await recordDomainResult(db, site, found, { now, config, logger });
+          entry.domain = await recordDomainResult(db, site, found, { now });
         }
       } catch (err) {
         const code = err.code || 'RDAP_ERROR';
         try {
-          entry.domain = await recordDomainResult(db, site, { domain, error: code }, { now, config, logger });
+          entry.domain = await recordDomainResult(db, site, { domain, error: code }, { now });
         } catch (inner) {
           if (logger) logger.warn({ err: inner, siteId: site.id }, 'domain expiry record failed');
         }

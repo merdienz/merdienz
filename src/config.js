@@ -7,7 +7,6 @@ import { applySmtpConfig, DEFAULT_SMTP_HOST, DEFAULT_SMTP_PORT, DEFAULT_SMTP_USE
 import { applyStripeConfig, DEFAULT_STRIPE_SECRET_FILE, DEFAULT_STRIPE_WEBHOOK_SECRET_FILE, DEFAULT_STRIPE_API_BASE } from './billing/config.js';
 import { DEFAULT_SMTP_PASSWORD_FILE } from './secret-file.js';
 import { DEFAULT_RDAP_BOOTSTRAP_URL } from './insights/domain.js';
-import { isCoderedEmitterEnabled } from './codered/flag.js';
 
 function loadDotEnv() {
   const path = resolve(process.cwd(), '.env');
@@ -80,10 +79,6 @@ export function loadConfig(overrides = {}) {
     ),
     defaultIntervalSec: 300,
     defaultTimeoutMs: Number(process.env.DEFAULT_TIMEOUT_MS || 10000),
-    coderedEmitterEnabled: isCoderedEmitterEnabled(process.env),
-    coderedSecretBoxKey: process.env.MERDIENZ_CODERED_SECRET_BOX_KEY || process.env.COOKIE_SECRET || '',
-    coderedSenderIntervalMs: Number(process.env.CODERED_SENDER_INTERVAL_MS || 5000),
-    coderedHeartbeatIntervalMs: Number(process.env.CODERED_HEARTBEAT_INTERVAL_MS || 60000),
     stripe: {
       secretKeyFile: process.env.MERDIENZ_STRIPE_SECRET_KEY_FILE || DEFAULT_STRIPE_SECRET_FILE,
       webhookSecretFile: process.env.MERDIENZ_STRIPE_WEBHOOK_SECRET_FILE || DEFAULT_STRIPE_WEBHOOK_SECRET_FILE,
@@ -97,15 +92,6 @@ export function loadConfig(overrides = {}) {
     },
     ...overrides,
   };
-  if (overrides.coderedEmitterEnabled === undefined && overrides.MERDIENZ_CODERED_EMITTER_ENABLED !== undefined) {
-    config.coderedEmitterEnabled = isCoderedEmitterEnabled({
-      MERDIENZ_CODERED_EMITTER_ENABLED: overrides.MERDIENZ_CODERED_EMITTER_ENABLED,
-    });
-  } else if (typeof overrides.coderedEmitterEnabled === 'string') {
-    config.coderedEmitterEnabled = isCoderedEmitterEnabled({
-      MERDIENZ_CODERED_EMITTER_ENABLED: overrides.coderedEmitterEnabled,
-    });
-  }
   if (overrides.merdienzMode !== undefined && overrides.merdienzModeRaw === undefined) {
     config.merdienzModeRaw = overrides.merdienzMode;
   }

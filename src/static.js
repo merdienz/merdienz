@@ -16,7 +16,7 @@ const MIME = {
   '.map': 'application/json',
 };
 
-const API_PREFIX = /^(?:\/sites|\/heartbeats|\/auth|\/me|\/health|\/internal|\/ping|\/status-page|\/setup|\/csrf-token|\/v1\/code-red)(?:\/|$)/;
+const API_PREFIX = /^(?:\/sites|\/heartbeats|\/auth|\/me|\/health|\/internal|\/ping|\/status-page|\/setup|\/csrf-token)(?:\/|$)/;
 
 function distDir() {
   return resolve(fileURLToPath(new URL('../web/dist', import.meta.url)));
