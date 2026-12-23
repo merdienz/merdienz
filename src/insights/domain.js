@@ -1,6 +1,7 @@
 import { isIP } from 'node:net';
 import { insertOutbox } from '../alerts/outbox.js';
 import { daysLeft, describeLeft, reminderDue } from './expiry.js';
+import { hookDomainExpiring } from '../codered/hooks.js';
 
 export const DEFAULT_RDAP_BOOTSTRAP_URL = 'https://data.iana.org/rdap/dns.json';
 const BOOTSTRAP_TTL_MS = 24 * 3600 * 1000;
@@ -104,7 +105,7 @@ export async function lookupDomainExpiry(domain, { fetchFn, bootstrapUrl = DEFAU
   return { domain, expiresAt };
 }
 
-export async function recordDomainResult(db, site, { domain, expiresAt = null, error = null }, { now = new Date() } = {}) {
+export async function recordDomainResult(db, site, { domain, expiresAt = null, error = null }, { now = new Date(), config, logger } = {}) {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
@@ -138,6 +139,9 @@ export async function recordDomainResult(db, site, { domain, expiresAt = null, e
         subject: `DOMAIN: ${domain} registration ${describeLeft(left)}`,
         text: `The registration for ${domain} (used by ${site.name}, ${site.url}) ${describeLeft(left)} (${expiresAt}).\nRenew it with your registrar to keep the site and its email reachable.`,
       });
+    }
+    if (due !== null) {
+      await hookDomainExpiring(client, { env: config, site, logger });
     }
     await client.query('COMMIT');
     return { reminder: due, outbox };

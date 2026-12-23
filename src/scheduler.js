@@ -5,6 +5,9 @@ import { pingDeadMan } from './heartbeat.js';
 import { pruneRetention } from './prune.js';
 import { accountBillingHeldExistsSql, applyBillingHolds } from './billing/holds.js';
 import { runInsightsTick } from './insights/run.js';
+import { isCoderedEmitterEnabled } from './codered/flag.js';
+import { runCoderedSenderTick } from './codered/sender.js';
+import { emitCoderedHeartbeats } from './codered/heartbeat-loop.js';
 
 const DUE_LIMIT = 50;
 
@@ -141,14 +144,32 @@ export function startScheduler(deps) {
   const insightsHandle = startLoop(interval, () => runInsightsTick(deps), (err) => {
     if (deps.logger) deps.logger.error({ err }, 'insights tick failed');
   });
+  // Code Red sender and heartbeat loops stay off unless the feature flag is enabled.
+  // They never share the alert-delivery loop, so a Code Red failure cannot delay email alerts.
+  let coderedSenderHandle = null;
+  let coderedHeartbeatHandle = null;
+  if (isCoderedEmitterEnabled(deps.config) || isCoderedEmitterEnabled(process.env)) {
+    const senderInterval = deps.config.coderedSenderIntervalMs || 5000;
+    const heartbeatInterval = deps.config.coderedHeartbeatIntervalMs || 60000;
+    coderedSenderHandle = startLoop(senderInterval, () => runCoderedSenderTick(deps), (err) => {
+      if (deps.logger) deps.logger.error({ err }, 'codered sender tick failed');
+    });
+    coderedHeartbeatHandle = startLoop(heartbeatInterval, () => emitCoderedHeartbeats(deps.db, { env: deps.config }), (err) => {
+      if (deps.logger) deps.logger.error({ err }, 'codered heartbeat tick failed');
+    });
+  }
   return {
     tick: () => runSchedulerTick(deps),
     deliverAlerts: () => runAlertDeliveryTick(deps),
     insights: () => runInsightsTick(deps),
+    coderedSender: () => runCoderedSenderTick(deps),
+    coderedHeartbeat: () => emitCoderedHeartbeats(deps.db, { env: deps.config }),
     stop() {
       clearInterval(checkHandle);
       clearInterval(alertHandle);
       clearInterval(insightsHandle);
+      if (coderedSenderHandle) clearInterval(coderedSenderHandle);
+      if (coderedHeartbeatHandle) clearInterval(coderedHeartbeatHandle);
     },
   };
 }

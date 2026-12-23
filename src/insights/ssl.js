@@ -1,12 +1,13 @@
 import { insertOutbox } from '../alerts/outbox.js';
 import { daysLeft, describeLeft, reminderDue } from './expiry.js';
+import { hookSslExpiring } from '../codered/hooks.js';
 
 export { tlsInfoFromSocket } from '../probes/tls-info.js';
 
 // Stores the latest certificate expiry for a site and queues a reminder email at 30/14/7/1/0
 // days. The reminder marker and the outbox row are written in one transaction, so a reminder
 // is queued at most once per threshold per certificate.
-export async function recordSslExpiry(db, site, tls, { now = new Date() } = {}) {
+export async function recordSslExpiry(db, site, tls, { now = new Date(), config, logger } = {}) {
   if (!tls || !tls.validTo) return { stored: false };
   const client = await db.connect();
   try {
@@ -44,6 +45,9 @@ export async function recordSslExpiry(db, site, tls, { now = new Date() } = {}) 
         subject: `SSL: ${site.name} certificate ${describeLeft(left)}`,
         text: `The TLS certificate for ${site.name} (${site.url}) ${describeLeft(left)} (${tls.validTo}).\nIssuer: ${tls.issuer || 'unknown'}.\nRenew it before it expires to avoid browser errors and downtime.`,
       });
+    }
+    if (due !== null) {
+      await hookSslExpiring(client, { env: config, site, daysLeft: daysLeft(tls.validTo, now), logger });
     }
     await client.query('COMMIT');
     return { stored: true, reminder: due, outbox };
